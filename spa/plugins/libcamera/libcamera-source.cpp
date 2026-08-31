@@ -522,6 +522,12 @@ color_space_to_colorimetry(const libcamera::ColorSpace& colorspace)
 	return res;
 }
 
+spa_fraction nominal_frame_rate()
+{
+	/* StreamConfiguration has no frame-rate enumeration API. */
+	return SPA_FRACTION(30, 1);
+}
+
 int
 spa_libcamera_enum_format(struct impl *impl, struct port *port, int seq,
 		     uint32_t start, uint32_t num, const struct spa_pod *filter)
@@ -535,6 +541,7 @@ spa_libcamera_enum_format(struct impl *impl, struct port *port, int seq,
 	const StreamConfiguration& streamConfig = impl->config->at(0);
 	const StreamFormats &formats = streamConfig.formats();
 	const auto &pixel_formats = formats.pixelformats();
+	const spa_fraction frameRate = nominal_frame_rate();
 
 	result.id = SPA_PARAM_EnumFormat;
 	result.next = start;
@@ -632,6 +639,9 @@ next_fmt:
 		spa_pod_builder_rectangle(&b, frameSize.width, frameSize.height);
 	}
 
+	spa_pod_builder_add(&b, SPA_FORMAT_VIDEO_framerate,
+			SPA_POD_Fraction(&frameRate), 0);
+
 	if (streamConfig.colorSpace) {
 		auto colorimetry = color_space_to_colorimetry(*streamConfig.colorSpace);
 
@@ -663,6 +673,7 @@ int spa_libcamera_set_format(struct impl *impl, struct port *port,
 {
 	const struct format_info *info = nullptr;
 	uint32_t video_format;
+	spa_fraction frameRate = nominal_frame_rate();
 	struct spa_rectangle *size = nullptr;
 	CameraConfiguration::Status validation;
 	int res;
@@ -671,6 +682,9 @@ int spa_libcamera_set_format(struct impl *impl, struct port *port,
 	case SPA_MEDIA_SUBTYPE_raw:
 		video_format = format->info.raw.format;
 		size = &format->info.raw.size;
+		if (format->info.raw.framerate.num &&
+		    format->info.raw.framerate.denom)
+			frameRate = format->info.raw.framerate;
 		break;
 	case SPA_MEDIA_SUBTYPE_mjpg:
 	case SPA_MEDIA_SUBTYPE_jpeg:
@@ -714,6 +728,7 @@ int spa_libcamera_set_format(struct impl *impl, struct port *port,
 	if (res != 0)
 		goto error;
 
+	port->rate = SPA_FRACTION(frameRate.denom, frameRate.num);
 	port->streamConfig = impl->config->at(0);
 
 	if ((res = allocBuffers(impl, port, port->streamConfig.bufferCount)) < 0)
