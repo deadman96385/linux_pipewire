@@ -2151,6 +2151,11 @@ impl::impl(spa_log *log, spa_loop *data_loop, spa_system *system,
 	params[NODE_EnumFormat] = SPA_PARAM_INFO(SPA_PARAM_EnumFormat, SPA_PARAM_INFO_READ);
 	params[NODE_Format] = SPA_PARAM_INFO(SPA_PARAM_Format, SPA_PARAM_INFO_WRITE);
 
+	if (this->camera->controls().empty()) {
+		params[NODE_PropInfo].flags = 0;
+		out_ports[0].params[PORT_PropInfo].flags = 0;
+	}
+
 	info.max_output_ports = 1;
 	info.flags = SPA_NODE_FLAG_RT;
 	info.params = params;
